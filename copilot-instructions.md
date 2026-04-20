@@ -249,36 +249,45 @@ describe("AlertCard", () => {
 
 ---
 
-## Estilos con TailwindCSS
+## Sistema de Estilos (Obligatorio)
 
-### Principios
-- Usar utility classes de Tailwind: `className="flex gap-4 p-3"`
-- Evitar CSS personalizado innecesario
-- Centralizar colores repetidos en `dashboard-tokens.ts`
-- Temas responsivos: `md:`, `lg:`, `dark:`
+### Objetivo
+Mantener estilos separados, escalables y consistentes usando CSS Modules por componente.
 
-### Tokens de Diseño
-```typescript
-// Ubicación: src/components/dashboard-tokens.ts
-export const colors = {
-  primary: "bg-blue-600",
-  danger: "bg-red-600",
-  warning: "bg-yellow-500",
-};
+### Reglas obligatorias
+- No usar `style={{ ... }}` en componentes.
+- No definir estilos de componente en `globals.css`.
+- Cada componente debe tener su propio archivo `Component.module.css` en su misma carpeta.
+- Usar `className` y variantes (`.active`, `.error`, `.primary`) para estados visuales.
+- Evitar duplicación: mover patrones repetidos a clases reutilizables del mismo módulo o a utilidades de `src/styles/` cuando aplique.
+- Mantener nombres de clase descriptivos por componente (ejemplo: `.header`, `.title`, `.actions`, `.badge`).
 
-export const spacing = {
-  card: "p-4 rounded-lg shadow-md",
-};
+### Estructura de carpetas de estilos
+```text
+src/
+├── app/
+│   ├── globals.css                # solo reset/base global
+│   ├── page.tsx
+│   ├── page.module.css
+│   └── dashboard/
+│       ├── page.tsx
+│       └── page.module.css
+├── components/
+│   └── atoms/
+│       └── Button/
+│           ├── Button.tsx
+│           └── Button.module.css
+└── styles/
+    ├── base/
+    ├── themes/
+    └── utils/
 ```
 
-### Uso en Componentes
-```typescript
-import { colors } from "@/components/dashboard-tokens";
-
-<button className={`${colors.primary} text-white px-4 py-2`}>
-  Acción
-</button>
-```
+### Convenciones de implementación
+- Importar módulo CSS en cada componente: `import styles from "./Component.module.css"`.
+- Componer clases condicionales con template literals o arrays filtrados.
+- Reservar `globals.css` para reglas base: `box-sizing`, `html`, `body`, tipografía global mínima.
+- Mantener los mismos colores y spacing del diseño actual para evitar regresiones visuales.
 
 ---
 

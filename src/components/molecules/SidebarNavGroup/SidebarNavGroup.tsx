@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import styles from "./SidebarNavGroup.module.css";
 
 type SidebarNavGroupProps = {
   label?: string;
@@ -7,24 +8,13 @@ type SidebarNavGroupProps = {
 
 export function SidebarNavGroup({ label, children }: SidebarNavGroupProps) {
   return (
-    <section style={{ marginBottom: 4 }}>
+    <section className={styles.group}>
       {label ? (
-        <p
-          style={{
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            color: "rgba(255,255,255,0.45)",
-            padding: "8px 16px 4px",
-            margin: 0,
-            fontFamily: "system-ui, -apple-system, sans-serif",
-          }}
-        >
+        <p className={styles.label}>
           {label}
         </p>
       ) : null}
-      <div style={{ padding: "0 4px" }}>{children}</div>
+      <div className={styles.items}>{children}</div>
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button, MetricCard } from "../../components/atoms";
 import { DashboardNavId } from "../../components/dashboard-tokens";
 import { DashboardLayout } from "../../components/templates";
+import styles from "./page.module.css";
 
 const pageCatalog: Record<
   DashboardNavId,
@@ -48,53 +49,22 @@ export default function DashboardPage() {
 
   return (
     <DashboardLayout activeItem={activeItem} onNavigate={setActiveItem}>
-      <header style={{ marginBottom: 28 }}>
-        <h1
-          style={{
-            fontSize: 28,
-            fontWeight: 700,
-            color: "#1A1F2E",
-            margin: "0 0 8px",
-          }}
-        >
+      <header className={styles.header}>
+        <h1 className={styles.title}>
           {page.title}
         </h1>
-        <p
-          style={{
-            fontSize: 15,
-            color: "#6B7280",
-            margin: 0,
-            maxWidth: 780,
-          }}
-        >
+        <p className={styles.description}>
           {page.description}
         </p>
       </header>
 
-      <section
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: 16,
-          marginBottom: 22,
-        }}
-      >
+      <section className={styles.metrics}>
         {defaultMetrics.map((metric) => (
           <MetricCard key={metric.label} label={metric.label} value={metric.value} />
         ))}
       </section>
 
-      <section
-        style={{
-          background: "#FFFFFF",
-          borderRadius: 12,
-          padding: 20,
-          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 10,
-        }}
-      >
+      <section className={styles.actions}>
         <Button variant="primary">Crear usuario</Button>
         <Button variant="secondary">Asignar rol</Button>
         <Button variant="secondary">Exportar reporte</Button>

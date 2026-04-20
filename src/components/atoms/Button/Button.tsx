@@ -1,29 +1,24 @@
 import { ButtonHTMLAttributes } from "react";
+import styles from "./Button.module.css";
 
 type ButtonVariant = "primary" | "secondary";
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"> & {
   variant?: ButtonVariant;
 };
 
-export function Button({ variant = "primary", style, ...props }: ButtonProps) {
+export function Button({ variant = "primary", ...props }: ButtonProps) {
   const isPrimary = variant === "primary";
+  const variantClass = isPrimary ? styles.primary : styles.secondary;
+
+  const className = [styles.button, variantClass, props.className]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <button
       {...props}
-      style={{
-        border: "none",
-        cursor: "pointer",
-        padding: "10px 14px",
-        borderRadius: 10,
-        fontSize: 14,
-        fontWeight: 600,
-        fontFamily: "system-ui, -apple-system, sans-serif",
-        background: isPrimary ? "#3D5EE1" : "#E9EDF8",
-        color: isPrimary ? "#FFFFFF" : "#202C4B",
-        ...style,
-      }}
+      className={className}
     />
   );
 }

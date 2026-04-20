@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { ChevronRight, NavIcon, SidebarLabel } from "../../atoms";
 import { dashboardTokens } from "../../dashboard-tokens";
+import styles from "./SidebarNavItem.module.css";
 
 type SidebarNavItemProps = {
   icon: ReactNode;
@@ -17,42 +18,20 @@ export function SidebarNavItem({
   badge,
   onClick,
 }: SidebarNavItemProps) {
+  const className = [styles.item, active ? styles.itemActive : ""].filter(Boolean).join(" ");
+
   return (
     <button
       onClick={onClick}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        width: "calc(100% - 4px)",
-        margin: "3px 3px",
-        padding: "9px 12px",
-        borderRadius: dashboardTokens.radiusMd,
-        background: active ? dashboardTokens.colorActiveBg : "radial-gradient(circle at 20% 20%, #ffe4e4 0%, #ffc6c6 35%, #f6f8fb 100%)",
-        border: "none",
-        cursor: "pointer",
-        textAlign: "left",
-      }}
+      className={className}
     >
       <NavIcon active={active}>{icon}</NavIcon>
-      <SidebarLabel
-        color={active ? dashboardTokens.colorActiveText : dashboardTokens.colorText}
-        weight={active ? 600 : 400}
-      >
+      <SidebarLabel tone={active ? "active" : "default"}>
         {label}
       </SidebarLabel>
-      <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <span className={styles.meta}>
         {badge ? (
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: dashboardTokens.colorAccent,
-              background: "rgba(61,94,225,0.1)",
-              padding: "1px 6px",
-              borderRadius: 99,
-            }}
-          >
+          <span className={styles.badge}>
             {badge}
           </span>
         ) : null}

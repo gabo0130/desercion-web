@@ -1,7 +1,7 @@
 "use client";
 
 import { JSX, useMemo, useState } from "react";
-import Image from 'next/image'
+import Image from "next/image";
 import {
   IconCourses,
   IconCredentials,
@@ -11,12 +11,13 @@ import {
   SearchBar,
   SidebarDivider,
 } from "../../atoms";
-import { DashboardNavId, dashboardTokens } from "../../dashboard-tokens";
+import { DashboardNavId } from "../../dashboard-tokens";
 import {
   SidebarNavGroup,
   SidebarNavItem,
   SidebarUserProfile,
 } from "../../molecules";
+import styles from "./DashboardSidebar.module.css";
 
 type DashboardSidebarProps = {
   activeItem: DashboardNavId;
@@ -81,40 +82,16 @@ export function DashboardSidebar({
   }, [search]);
 
   return (
-    <aside
-      style={{
-        width: 249,
-        minHeight: "100vh",
-        background: dashboardTokens.colorPrimary,
-        display: "flex",
-        flexDirection: "column",
-        fontFamily: "system-ui, -apple-system, sans-serif",
-      }}
-    >
+    <aside className={styles.sidebar}>
       <Image
         src="/ufps.png"
         alt="Logo UFPS"
         width={200}
         height={60}
-        style={{
-          margin: "28px 15px 0",
-          borderRadius: dashboardTokens.radiusMd,
-          overflow: "hidden",
-          height: 225,
-          background:
-            "radial-gradient(circle at 20% 20%, #ffe4e4 0%, #ffc6c6 35%, #f6f8fb 100%)",
-          border: "1px solid rgba(0,0,0,0.2)",
-          display: "flex",
-          alignItems: "end",
-          padding: 14,
-          color: "#7d0000",
-          fontWeight: 700,
-          fontSize: 12,
-          letterSpacing: "0.04em",
-        }}
+        className={styles.logo}
       />
 
-      <div style={{ padding: "14px 15px 0" }}>
+      <div className={styles.searchWrap}>
         <SearchBar
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -122,10 +99,10 @@ export function DashboardSidebar({
         />
       </div>
 
-      <div style={{ height: 10 }} />
+      <div className={styles.spacer} />
       <SidebarDivider />
 
-      <div style={{ flex: 1, padding: "4px 0" }}>
+      <div className={styles.navWrap}>
         <SidebarNavGroup label="Principal">
           {filteredItems.map((item) => {
             const isActive = activeItem === item.id;
@@ -143,12 +120,7 @@ export function DashboardSidebar({
         </SidebarNavGroup>
       </div>
 
-      <div
-        style={{
-          borderTop: "1px solid rgba(255,255,255,0.15)",
-          paddingBottom: 20,
-        }}
-      >
+      <div className={styles.profileWrap}>
         <SidebarUserProfile
           name="Dr. Judith del Pilar Rodríguez Tenjo"
           role="Director academico"

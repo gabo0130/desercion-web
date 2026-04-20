@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { dashboardTokens } from "../../dashboard-tokens";
+import styles from "./NavIcon.module.css";
 
 type NavIconProps = {
   children: ReactNode;
@@ -7,19 +7,10 @@ type NavIconProps = {
 };
 
 export function NavIcon({ children, active = false }: NavIconProps) {
+  const className = [styles.icon, active ? styles.active : ""].filter(Boolean).join(" ");
+
   return (
-    <span
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: dashboardTokens.radiusSm,
-        background: active ? dashboardTokens.colorBg : dashboardTokens.colorBgSubtle,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexShrink: 0,
-      }}
-    >
+    <span className={className}>
       {children}
     </span>
   );

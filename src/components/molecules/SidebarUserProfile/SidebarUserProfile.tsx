@@ -1,4 +1,5 @@
 import { SidebarLabel, UserAvatar } from "../../atoms";
+import styles from "./SidebarUserProfile.module.css";
 
 type SidebarUserProfileProps = {
   name: string;
@@ -8,21 +9,14 @@ type SidebarUserProfileProps = {
 
 export function SidebarUserProfile({ name, role, avatarSrc }: SidebarUserProfileProps) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "12px 15px 0",
-      }}
-    >
+    <div className={styles.profile}>
       <UserAvatar src={avatarSrc} alt={name} />
-      <div style={{ overflow: "hidden" }}>
-        <SidebarLabel color="#FFFFFF" weight={600} size={13}>
+      <div className={styles.text}>
+        <SidebarLabel tone="inverse">
           {name}
         </SidebarLabel>
-        <div style={{ marginTop: 1 }}>
-          <SidebarLabel color="rgba(255,255,255,0.65)" size={11}>
+        <div className={styles.role}>
+          <SidebarLabel tone="muted">
             {role}
           </SidebarLabel>
         </div>
