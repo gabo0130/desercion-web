@@ -14,7 +14,7 @@ export const dashboardTokens = {
 
 export type DashboardNavId =
   | "dashboard"
-  | "users"
-  | "user-detail"
-  | "courses"
-  | "credentials";
+  | "estudiantes"
+  | "riesgo-desercion"
+  | "remisiones"
+  | "reportes";

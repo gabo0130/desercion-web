@@ -1,3 +1,4 @@
+import Image from "next/image";
 import styles from "./UserAvatar.module.css";
 
 type UserAvatarProps = {
@@ -9,7 +10,14 @@ export function UserAvatar({ src, alt = "User" }: UserAvatarProps) {
   return (
     <div className={styles.avatar}>
       {src ? (
-        <img src={src} alt={alt} className={styles.image} />
+        <Image
+          src={src}
+          alt={alt}
+          width={32}
+          height={32}
+          className={styles.image}
+          unoptimized
+        />
       ) : (
         <div className={styles.fallback}>
           {alt[0]?.toUpperCase()}

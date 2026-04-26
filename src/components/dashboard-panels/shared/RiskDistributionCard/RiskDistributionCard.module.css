@@ -1,0 +1,70 @@
+.card {
+  border-radius: 18px;
+  border: 1px solid rgba(32, 44, 75, 0.1);
+  background: #ffffff;
+  padding: 16px;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: #1a1f2e;
+}
+
+.subtitle {
+  margin: 0 0 16px;
+  color: #5e6780;
+  font-size: 13px;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+}
+
+.row {
+  display: grid;
+  gap: 6px;
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.label {
+  font-size: 13px;
+  color: #37405d;
+  font-weight: 600;
+}
+
+.value {
+  font-size: 12px;
+  color: #5e6780;
+}
+
+.track {
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  background: #edf1fb;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.fillDanger {
+  background: linear-gradient(90deg, #ef476f, #ff6b8f);
+}
+
+.fillWarning {
+  background: linear-gradient(90deg, #f4a100, #ffbf3f);
+}
+
+.fillSuccess {
+  background: linear-gradient(90deg, #11a36a, #29c487);
+}

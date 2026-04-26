@@ -3,11 +3,23 @@
 ## Contexto del Proyecto
 
 **Objetivo General:**
-Plataforma web para visualizar alertas sobre estudiantes que posiblemente desertarán de la carrera de Ingeniería de Sistemas en la Universidad Francisco de Paula Santander (UFPS).
+Plataforma web para el seguimiento académico y el análisis de riesgo de deserción estudiantil en la Universidad Francisco de Paula Santander (UFPS).
 
-**Tipo de Proyecto:** Dashboard de monitoreo educativo
+**Tipo de Proyecto:** Frontend web institucional con integración a una API unificada.
 
-**Usuario Final:** Administrativos y coordinadores académicos de UFPS
+**Usuario Final Principal:** Director del Programa y Bienestar Universitario.
+
+**Arquitectura Objetivo:**
+- Frontend separado en Next.js.
+- Backend dividido en microservicios.
+- Exposición pública única mediante una sola URL de API, idealmente resuelta por un gateway o BFF.
+- El frontend no debe conocer la topología interna de los microservicios.
+
+## Aclaraciones de Consistencia
+
+- El objetivo funcional real gira en torno a estudiantes, riesgo de deserción, remisiones, reportes docentes, seguimiento de Bienestar Universitario y trazabilidad.
+- La URL pública de consumo debe ser una sola; si internamente hay microservicios, esa complejidad debe quedar detrás del backend.
+- La integración HTTP del frontend debe centralizarse en un cliente Axios compartido.
 
 ---
 
@@ -23,9 +35,9 @@ Plataforma web para visualizar alertas sobre estudiantes que posiblemente desert
 
 ---
 
-## Arquitectura Frontend
+### Arquitectura Frontend
 
-### Patrón de Diseño: Atomic Design + Clean Architecture
+### Patrón de Diseño: Atomic Design + Separación por Capas
 
 ```
 src/
@@ -37,13 +49,11 @@ src/
 │   └── dashboard-tokens.ts  # Tokens de diseño centralizados
 ├── modules/            # Lógica por feature
 │   ├── auth/          # Autenticación y autorización
-│   ├── alerts/        # [A CREAR] Lógica de alertas de estudiantes
-│   ├── projects/      # Gestión de proyectos
-│   └── tasks/         # Kanban y gestión de tareas
+│   └── ...            # Features del dominio académico y de seguimiento
 ├── contexts/           # Context API (AuthContext)
 ├── hooks/             # Custom hooks reutilizables
 ├── services/          # Lógica de negocio centralizada
-├── apis/              # Clientes HTTP (apiClient con interceptores)
+├── apis/               # Clientes HTTP (apiClient con interceptores)
 ├── types/             # Tipos TypeScript globales
 └── utils/             # Funciones de utilidad
 ```
@@ -161,7 +171,26 @@ export const alertService = {
 };
 ```
 
-### 5. Tipado de Props
+### 5. Cliente HTTP Unificado
+
+```typescript
+// ✅ CORRECTO: Un solo cliente Axios para toda la app
+import { apiClient } from "@/apis/client";
+
+export const studentService = {
+  list: async () => {
+    const response = await apiClient.get("/students");
+    return response.data;
+  },
+};
+```
+
+Regla operativa:
+- El frontend siempre consume una sola URL pública configurada por `NEXT_PUBLIC_API_BASE_URL`.
+- Si el backend usa microservicios, esa composición debe resolverse fuera del frontend.
+- El cliente Axios debe concentrar interceptores, headers y manejo básico de errores.
+
+### 6. Tipado de Props
 
 ```typescript
 // ✅ CORRECTO: Props bien tipadas
@@ -204,6 +233,17 @@ export default function DashboardPage() {
   return <Dashboard />;
 }
 ```
+
+---
+
+## Objetivos de Backend
+
+El detalle funcional del backend vive en `docs/backend-objectives.md`. Ese documento debe usarse como referencia para el diseño de módulos, entidades, casos de uso, validaciones, eventos y estados de negocio.
+
+Reglas de lectura para backend:
+- Mantener alineados los RF01-RF25 con una única fuente de verdad.
+- No introducir flujos que contradigan el ciclo de vida de remisión, seguimiento o cierre del caso.
+- Cualquier nuevo microservicio debe justificarse por dominio y no por conveniencia técnica aislada.
 
 ---
 

@@ -3,15 +3,18 @@
 import { JSX, useMemo, useState } from "react";
 import Image from "next/image";
 import {
-  IconCourses,
-  IconCredentials,
-  IconDashboard,
-  IconUserDetail,
-  IconUsers,
+  ClipboardList,
+  FileText,
+  LayoutDashboard,
+  TriangleAlert,
+  Users,
+} from "lucide-react";
+import {
   SearchBar,
   SidebarDivider,
 } from "../../atoms";
 import { DashboardNavId } from "../../dashboard-tokens";
+import { dashboardTokens } from "../../dashboard-tokens";
 import {
   SidebarNavGroup,
   SidebarNavItem,
@@ -22,6 +25,9 @@ import styles from "./DashboardSidebar.module.css";
 type DashboardSidebarProps = {
   activeItem: DashboardNavId;
   onNavigate: (item: DashboardNavId) => void;
+  items?: SidebarItem[];
+  profileName?: string;
+  profileRole?: string;
 };
 
 type SidebarItem = {
@@ -31,44 +37,70 @@ type SidebarItem = {
   badge?: string;
 };
 
-/* Menu template data 
-**- ToDo:
-    - Integrar con datos reales segun perfil (API)
-*/
-const sidebarItems: SidebarItem[] = [
+const defaultSidebarItems: SidebarItem[] = [
   {
     id: "dashboard",
     label: "Dashboard",
-    icon: (active) => <IconDashboard active={active} />,
+    icon: (active) => (
+      <LayoutDashboard
+        size={14}
+        color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
+      />
+    ),
   },
   {
-    id: "users",
-    label: "Gestion de usuarios",
-    icon: (active) => <IconUsers active={active} />,
-    badge: "24",
+    id: "estudiantes",
+    label: "Estudiantes",
+    icon: (active) => (
+      <Users
+        size={14}
+        color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
+      />
+    ),
+    badge: "128",
   },
   {
-    id: "user-detail",
-    label: "Detalle de usuario",
-    icon: (active) => <IconUserDetail active={active} />,
+    id: "riesgo-desercion",
+    label: "Riesgo de deserción",
+    icon: (active) => (
+      <TriangleAlert
+        size={14}
+        color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
+      />
+    ),
+    badge: "18",
   },
   {
-    id: "courses",
-    label: "Cursos y formacion",
-    icon: (active) => <IconCourses active={active} />,
+    id: "remisiones",
+    label: "Remisiones",
+    icon: (active) => (
+      <ClipboardList
+        size={14}
+        color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
+      />
+    ),
   },
   {
-    id: "credentials",
-    label: "Credenciales",
-    icon: (active) => <IconCredentials active={active} />,
+    id: "reportes",
+    label: "Reportes",
+    icon: (active) => (
+      <FileText
+        size={14}
+        color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
+      />
+    ),
   },
 ];
 
 export function DashboardSidebar({
   activeItem,
   onNavigate,
+  items,
+  profileName = "Dr. Judith del Pilar Rodríguez Tenjo",
+  profileRole = "Director academico",
 }: DashboardSidebarProps) {
   const [search, setSearch] = useState("");
+  const sidebarItems = items ?? defaultSidebarItems;
 
   const filteredItems = useMemo(() => {
     const normalized = search.trim().toLowerCase();
@@ -79,7 +111,7 @@ export function DashboardSidebar({
     return sidebarItems.filter((item) =>
       item.label.toLowerCase().includes(normalized),
     );
-  }, [search]);
+  }, [search, sidebarItems]);
 
   return (
     <aside className={styles.sidebar}>
@@ -95,7 +127,7 @@ export function DashboardSidebar({
         <SearchBar
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar seccion..."
+          placeholder="Buscar pestaña..."
         />
       </div>
 
@@ -103,7 +135,7 @@ export function DashboardSidebar({
       <SidebarDivider />
 
       <div className={styles.navWrap}>
-        <SidebarNavGroup label="Principal">
+        <SidebarNavGroup label="Navegación">
           {filteredItems.map((item) => {
             const isActive = activeItem === item.id;
             return (
@@ -122,8 +154,8 @@ export function DashboardSidebar({
 
       <div className={styles.profileWrap}>
         <SidebarUserProfile
-          name="Dr. Judith del Pilar Rodríguez Tenjo"
-          role="Director academico"
+          name={profileName}
+          role={profileRole}
         />
       </div>
     </aside>

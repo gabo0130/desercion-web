@@ -22,3 +22,10 @@
   margin: 0;
   font-family: system-ui, -apple-system, sans-serif;
 }
+
+.detail {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 8px 0 0;
+  font-family: system-ui, -apple-system, sans-serif;
+}
