@@ -1,148 +1,188 @@
 "use client";
 
-import { FileDown, Send, UserRoundSearch } from "lucide-react";
+import { FileDown, UserRoundSearch } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../atoms";
+import { fetchRiskStudents } from "@/apis/desercion-api";
+import type { StudentRiskResponse } from "@/apis/interfaces/desercion-api";
 import { DashboardDataTable, type DataTableColumn, type DataTableFilter, StatusPill } from "./shared";
 import styles from "./dashboard-sections.module.css";
-import { downloadCsv } from "./utils/downloadCsv";
 import { DashboardSectionShell } from "./DashboardSectionShell";
+import { downloadCsv } from "./utils/downloadCsv";
 
-type RiskBand = "alto" | "medio" | "bajo";
-type ReferralState = "remitir" | "remitido" | "no remitido";
+type RiskStudentRow = StudentRiskResponse;
 
-type RiskStudentRow = {
-  code: string;
-  name: string;
-  entryYear: number;
-  riskIndex: number;
-  risk: RiskBand;
-  referralState: ReferralState;
-};
+function riskTone(level: RiskStudentRow["risk_level"]) {
+  return level === "HIGH" ? "danger" : level === "MEDIUM" ? "warning" : "success";
+}
 
-const riskRows: RiskStudentRow[] = [
-  { code: "20211011", name: "Julián Pabón", entryYear: 2021, riskIndex: 87, risk: "alto", referralState: "remitir" },
-  { code: "20221045", name: "María Solano", entryYear: 2022, riskIndex: 82, risk: "alto", referralState: "remitido" },
-  { code: "20201088", name: "David Arévalo", entryYear: 2020, riskIndex: 64, risk: "medio", referralState: "remitir" },
-  { code: "20221001", name: "Camila Gómez", entryYear: 2022, riskIndex: 58, risk: "medio", referralState: "no remitido" },
-  { code: "20241005", name: "Kevin Méndez", entryYear: 2024, riskIndex: 35, risk: "bajo", referralState: "no remitido" },
-];
-
-const riskColumns: Array<DataTableColumn<RiskStudentRow>> = [
-  { id: "code", header: "Código", cell: (row) => row.code },
-  { id: "name", header: "Estudiante", cell: (row) => row.name },
-  { id: "entryYear", header: "Año ingreso", cell: (row) => row.entryYear },
-  { id: "riskIndex", header: "Índice de riesgo", cell: (row) => `${row.riskIndex}%` },
-  {
-    id: "risk",
-    header: "Riesgo",
-    cell: (row) => (
-      <StatusPill
-        label={row.risk.toUpperCase()}
-        tone={row.risk === "alto" ? "danger" : row.risk === "medio" ? "warning" : "success"}
-      />
-    ),
-  },
-  {
-    id: "referralState",
-    header: "Estado de remitir",
-    cell: (row) => (
-      <StatusPill
-        label={row.referralState.toUpperCase()}
-        tone={
-          row.referralState === "remitido"
-            ? "success"
-            : row.referralState === "remitir"
-            ? "warning"
-            : "neutral"
-        }
-      />
-    ),
-  },
-  {
-    id: "actions",
-    header: "Acciones",
-    cell: () => (
-      <div className={styles.smallActions}>
-        <Button variant="secondary" leftIcon={<Send size={14} />}>Remitir a bienestar</Button>
-        <Button variant="secondary" leftIcon={<UserRoundSearch size={14} />}>Ver perfil</Button>
-      </div>
-    ),
-  },
-];
-
-const riskFilters: Array<DataTableFilter<RiskStudentRow>> = [
-  {
-    id: "risk",
-    label: "Riesgo",
-    options: [
-      { label: "Alto", value: "alto" },
-      { label: "Medio", value: "medio" },
-      { label: "Bajo", value: "bajo" },
-    ],
-    predicate: (row, selectedValue) => row.risk === selectedValue,
-  },
-  {
-    id: "referralState",
-    label: "Estado remisión",
-    options: [
-      { label: "Remitir", value: "remitir" },
-      { label: "Remitido", value: "remitido" },
-      { label: "No remitido", value: "no remitido" },
-    ],
-    predicate: (row, selectedValue) => row.referralState === selectedValue,
-  },
-];
+function trendTone(trend?: RiskStudentRow["risk_trend"]) {
+  if (trend === "WORSENING") {
+    return "danger";
+  }
+  if (trend === "IMPROVING") {
+    return "success";
+  }
+  return "neutral";
+}
 
 export function RiskOfDropoutSection() {
+  const [riskRows, setRiskRows] = useState<RiskStudentRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadRiskStudents = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const response = await fetchRiskStudents({ limit: 100, page: 1 });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setRiskRows(response.data);
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : "No fue posible cargar el riesgo");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadRiskStudents();
+
+    return () => controller.abort();
+  }, []);
+
+  const cohorts = useMemo(
+    () => Array.from(new Set(riskRows.map((row) => row.cohort))).sort(),
+    [riskRows],
+  );
+
+  const riskColumns: Array<DataTableColumn<RiskStudentRow>> = [
+    { id: "student_id_internal", header: "Código", cell: (row) => row.student_id_internal },
+    { id: "name", header: "Estudiante", cell: (row) => `${row.first_name} ${row.last_name}` },
+    { id: "program", header: "Programa", cell: (row) => row.program },
+    { id: "cohort", header: "Cohorte", cell: (row) => row.cohort },
+    { id: "risk_score", header: "Score", cell: (row) => row.risk_score.toFixed(2) },
+    {
+      id: "risk_level",
+      header: "Riesgo",
+      cell: (row) => <StatusPill label={row.risk_level} tone={riskTone(row.risk_level)} />,
+    },
+    {
+      id: "risk_trend",
+      header: "Tendencia",
+      cell: (row) => <StatusPill label={row.risk_trend ?? "STABLE"} tone={trendTone(row.risk_trend)} />,
+    },
+    {
+      id: "last_risk_calculated",
+      header: "Último cálculo",
+      cell: (row) => row.last_risk_calculated ? new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.last_risk_calculated)) : "Pendiente",
+    },
+    {
+      id: "actions",
+      header: "Acciones",
+      cell: () => (
+        <div className={styles.smallActions}>
+          <Button variant="secondary" leftIcon={<UserRoundSearch size={14} />}>Ver perfil</Button>
+        </div>
+      ),
+    },
+  ];
+
+  const riskFilters: Array<DataTableFilter<RiskStudentRow>> = [
+    {
+      id: "risk_level",
+      label: "Riesgo",
+      options: [
+        { label: "Alto", value: "HIGH" },
+        { label: "Medio", value: "MEDIUM" },
+        { label: "Bajo", value: "LOW" },
+      ],
+      predicate: (row, selectedValue) => row.risk_level === selectedValue,
+    },
+    {
+      id: "cohort",
+      label: "Cohorte",
+      options: cohorts.map((cohort) => ({ label: cohort, value: cohort })),
+      predicate: (row, selectedValue) => row.cohort === selectedValue,
+    },
+  ];
+
+  const metrics = useMemo(() => {
+    const high = riskRows.filter((row) => row.risk_level === "HIGH").length;
+    const medium = riskRows.filter((row) => row.risk_level === "MEDIUM").length;
+    const low = riskRows.filter((row) => row.risk_level === "LOW").length;
+
+    return [
+      { label: "Riesgo alto", value: high.toLocaleString("es-CO") },
+      { label: "Riesgo medio", value: medium.toLocaleString("es-CO") },
+      { label: "Bajo riesgo", value: low.toLocaleString("es-CO") },
+    ];
+  }, [riskRows]);
+
   const handleExportRiskReport = () => {
     downloadCsv(
       "estudiantes-riesgo-desercion.csv",
-      [
-        "Codigo",
-        "Estudiante",
-        "Año ingreso",
-        "Indice de riesgo",
-        "Riesgo",
-        "Estado de remitir",
-      ],
+      ["Codigo", "Estudiante", "Programa", "Cohorte", "Score", "Riesgo", "Tendencia"],
       riskRows.map((row) => [
-        row.code,
-        row.name,
-        row.entryYear,
-        `${row.riskIndex}%`,
-        row.risk,
-        row.referralState,
+        row.student_id_internal,
+        `${row.first_name} ${row.last_name}`,
+        row.program,
+        row.cohort,
+        row.risk_score.toFixed(2),
+        row.risk_level,
+        row.risk_trend ?? "STABLE",
       ]),
     );
   };
+
+  const footer = isLoading ? (
+    <span className={styles.cardText}>Cargando estudiantes en riesgo desde /risk...</span>
+  ) : error ? (
+    <span className={styles.cardText}>{error}</span>
+  ) : (
+    <Button variant="primary" leftIcon={<FileDown size={16} />} onClick={handleExportRiskReport}>
+      Generar reporte (CSV)
+    </Button>
+  );
 
   return (
     <DashboardSectionShell
       eyebrow="Detección temprana"
       title="Riesgo de deserción"
-      description="Agrupa las señales de alerta para priorizar a los estudiantes con mayor probabilidad de abandono y definir acciones de contención."
-      metrics={[
-        { label: "Riesgo alto", value: "18" },
-        { label: "Riesgo medio", value: "44" },
-        { label: "Bajo riesgo", value: "1,022" },
-      ]}
+      description="Agrupa las señales de alerta para priorizar a los estudiantes con mayor probabilidad de abandono, usando los datos del endpoint /risk."
+      metrics={metrics}
     >
       <DashboardDataTable
         title="Estudiantes en riesgo"
         description="Consulta y gestiona los casos para remisión o intervención temprana."
         rows={riskRows}
-        rowKey={(row) => row.code}
+        rowKey={(row) => row.id}
         columns={riskColumns}
         filters={riskFilters}
-        defaultPageSize={5}
-        pageSizeOptions={[5, 10]}
+        defaultPageSize={10}
+        pageSizeOptions={[10, 20]}
         searchPlaceholder="Buscar por código o estudiante..."
-        searchPredicate={(row, value) => row.code.toLowerCase().includes(value) || row.name.toLowerCase().includes(value)}
-        footer={
-          <Button variant="primary" leftIcon={<FileDown size={16} />} onClick={handleExportRiskReport}>
-            Generar reporte (CSV)
-          </Button>
-        }
+        searchPredicate={(row, value) => {
+          const term = value.toLowerCase();
+          return (
+            row.student_id_internal.toLowerCase().includes(term)
+            || `${row.first_name} ${row.last_name}`.toLowerCase().includes(term)
+            || row.program.toLowerCase().includes(term)
+            || row.cohort.toLowerCase().includes(term)
+          );
+        }}
+        footer={footer}
       />
     </DashboardSectionShell>
   );

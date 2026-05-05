@@ -1,0 +1,1602 @@
+openapi: 3.0.0
+info:
+  title: Plataforma de Seguimiento de Deserción - API
+  description: |
+    Backend API para gestión de estudiantes, análisis de riesgo de deserción, remisiones a Bienestar Universitario y seguimiento.
+    
+    ## Autenticación
+    Todos los endpoints requieren Bearer Token en header `Authorization: Bearer {token}` excepto `/auth/login` y `/auth/refresh`.
+    
+    ## Roles y Permisos
+    - **DIRECTOR**: Gestión de estudiantes, riesgos, remisiones
+    - **BIENESTAR**: Seguimiento de estudiantes remitidos, observaciones, asistencia
+    
+  version: 1.0.0
+  contact:
+    name: Backend Team
+    url: https://github.com/tu-universidad/desercion-platform
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:3001/api
+    description: Servidor de desarrollo
+  - url: https://api.universidad.edu/api
+    description: Servidor de producción
+
+paths:
+  /auth/login:
+    post:
+      summary: Autenticar usuario
+      description: |
+        Genera access_token y refresh_token para autenticación posterior.
+        Devuelve menú dinámico según el rol (DIRECTOR o BIENESTAR).
+      tags:
+        - Autenticación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: director@universidad.edu
+                password:
+                  type: string
+                  format: password
+                  example: "SecurePassword123!"
+      responses:
+        '200':
+          description: Autenticación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+
+  /auth/refresh:
+    post:
+      summary: Renovar access token
+      description: Genera un nuevo access_token usando el refresh_token
+      tags:
+        - Autenticación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refresh_token
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: Token renovado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  expires_in:
+                    type: integer
+                    description: Segundos hasta que expire el token
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /auth/logout:
+    post:
+      summary: Cerrar sesión
+      tags:
+        - Autenticación
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout exitoso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Logout successful"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /auth/me:
+    get:
+      summary: Obtener datos del usuario autenticado con menú
+      description: |
+        Retorna la información actual del usuario autenticado incluyendo su menú dinámico según su rol.
+        Requerido para mantener la sesión sincronizada.
+      tags:
+        - Autenticación
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Datos del usuario actual con menú
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserWithMenuResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /students:
+    get:
+      summary: Listar estudiantes
+      description: |
+        Retrieve lista paginada de estudiantes.
+        Solo DIRECTOR puede acceder.
+        **Requiere autenticación y rol DIRECTOR**
+      tags:
+        - Estudiantes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          description: Buscar por nombre, email o código de estudiante
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: ['ACTIVE', 'INACTIVE', 'GRADUATED', 'WITHDRAWN']
+        - name: risk_level
+          in: query
+          schema:
+            type: string
+            enum: ['LOW', 'MEDIUM', 'HIGH']
+        - name: cohort
+          in: query
+          schema:
+            type: string
+            example: "2024-I"
+      responses:
+        '200':
+          description: Lista de estudiantes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentResponse'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      summary: Registrar nuevo estudiante
+      description: |
+        Crear un nuevo registro de estudiante.
+        **Requiere autenticación y rol DIRECTOR**
+        Solo DIRECTOR puede crear.
+      tags:
+        - Estudiantes
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentCreateRequest'
+      responses:
+        '201':
+          description: Estudiante creado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          description: Estudiante ya existe (email o código duplicado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /students/{id}:
+    get:
+      summary: Obtener detalles de un estudiante
+      tags:
+        - Estudiantes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalles del estudiante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDetailResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      summary: Actualizar estudiante
+      description: |
+        Actualizar información académica de un estudiante.
+        Solo DIRECTOR puede actualizar.
+      tags:
+        - Estudiantes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentUpdateRequest'
+      responses:
+        '200':
+          description: Estudiante actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      summary: Eliminar/Deshabilitar estudiante
+      description: |
+        Realiza soft delete del estudiante (no elimina de base de datos, solo marca como inactivo).
+        Solo DIRECTOR puede eliminar.
+      tags:
+        - Estudiantes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Estudiante eliminado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Student disabled successfully"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /students/bulk-upload:
+    post:
+      summary: Cargar estudiantes masivamente
+      description: |
+        Cargar múltiples estudiantes desde archivo XLSX.
+        Validar estructura y retornar reporte de errores por fila.
+        Solo DIRECTOR puede subir.
+      tags:
+        - Estudiantes
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Archivo XLSX con columnas - student_id_internal, first_name, last_name, email, phone, program, cohort, enrollment_status
+      responses:
+        '200':
+          description: Carga completada (parcial o total)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_rows:
+                    type: integer
+                  successful:
+                    type: integer
+                  failed:
+                    type: integer
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        row:
+                          type: integer
+                        error:
+                          type: string
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /risk:
+    get:
+      summary: Obtener análisis de riesgo de todos los estudiantes
+      description: |
+        Retorna estudiantes con su nivel y score de riesgo.
+        **Requiere autenticación y rol DIRECTOR**
+        Solo DIRECTOR puede acceder.
+      tags:
+        - Riesgo de Deserción
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: level
+          in: query
+          description: Filtrar por nivel de riesgo
+          schema:
+            type: string
+            enum: ['LOW', 'MEDIUM', 'HIGH']
+        - name: cohort
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de estudiantes con riesgo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentRiskResponse'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /risk/dashboard:
+    get:
+      summary: Obtener métricas del tablero
+      description: |
+        Dashboard con resumen de estudiantes por nivel de riesgo, alertas, etc.
+        **Requiere autenticación y rol DIRECTOR**
+        Solo DIRECTOR puede acceder.
+      tags:
+        - Riesgo de Deserción
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Métricas del dashboard
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_students:
+                    type: integer
+                  total_active:
+                    type: integer
+                  risk_distribution:
+                    type: object
+                    properties:
+                      low:
+                        type: integer
+                      medium:
+                        type: integer
+                      high:
+                        type: integer
+                  referrals_pending:
+                    type: integer
+                  referrals_in_process:
+                    type: integer
+                  no_show_count:
+                    type: integer
+                  closed_cases:
+                    type: integer
+                  programs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        total_students:
+                          type: integer
+                        high_risk_count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /risk/recalculate:
+    post:
+      summary: Recalcular riesgo de deserción
+      description: |
+        Fuerza el recálculo del riesgo de todos los estudiantes.
+        **Requiere autenticación y rol DIRECTOR**
+        Tarea asincrónica - retorna job ID para polling.
+        Solo DIRECTOR puede solicitar.
+      tags:
+        - Riesgo de Deserción
+      security:
+        - BearerAuth: []
+      responses:
+        '202':
+          description: Recálculo iniciado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: string
+                    format: uuid
+                  message:
+                    type: string
+                  status_url:
+                    type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /referrals:
+    get:
+      summary: Listar remisiones
+      description: |
+        
+        **Requiere autenticación. DIRECTOR y BIENESTAR pueden acceder (diferentes vistas)**
+        - DIRECTOR: Ver remisiones que ha creado
+        - BIENESTAR: Ver estudiantes remitidos para seguimiento
+      tags:
+        - Remisiones
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: ['PENDING', 'IN_PROCESS', 'NO_SHOW', 'CLOSED']
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de remisiones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReferralResponse'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      summary: Crear remisión
+      description: |
+        Registrar remisión de estudiante a Bienestar.
+        Solo DIRECTOR puede crear.
+      tags:
+        - Remisiones
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferralCreateRequest'
+      responses:
+        '201':
+          description: Remisión creada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          description: Estudiante ya tiene remisión abierta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /referrals/{id}:
+    get:
+      summary: Obtener detalles de remisión
+      tags:
+        - Remisiones
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalles de la remisión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralDetailResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      summary: Actualizar remisión (cambiar estado)
+      description: |
+        Cambiar estado de remisión (PENDING -> IN_PROCESS -> NO_SHOW -> CLOSED).
+        Solo BIENESTAR puede cambiar estado.
+      tags:
+        - Remisiones
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: ['PENDING', 'IN_PROCESS', 'NO_SHOW', 'CLOSED']
+                closing_reason:
+                  type: string
+                  description: Requerido si status es CLOSED
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /referrals/{id}/observations:
+    get:
+      summary: Listar observaciones de una remisión
+      tags:
+        - Observaciones
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de observaciones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ObservationResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    post:
+      summary: Registrar observación
+      description: |
+        Registrar observación de seguimiento.
+        Solo BIENESTAR puede crear.
+      tags:
+        - Observaciones
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - observation_text
+                - observation_date
+              properties:
+                observation_text:
+                  type: string
+                  minLength: 10
+                observation_date:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Observación registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /observations/{id}/annul:
+    post:
+      summary: Anular observación
+      description: |
+        Marcar observación como anulada.
+        Solo BIENESTAR puede anular.
+      tags:
+        - Observaciones
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - annulled_reason
+              properties:
+                annulled_reason:
+                  type: string
+      responses:
+        '200':
+          description: Observación anulada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /referrals/{id}/attendance:
+    get:
+      summary: Obtener historial de asistencia
+      description: |
+        Historial de asistencia/inasistencia del estudiante en remisión.
+      tags:
+        - Asistencia
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Historial de asistencia
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AttendanceResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    post:
+      summary: Registrar asistencia
+      description: |
+        Registrar asistencia o inasistencia.
+        Solo BIENESTAR puede registrar.
+      tags:
+        - Asistencia
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+                - attendance_date
+              properties:
+                status:
+                  type: string
+                  enum: ['PRESENT', 'ABSENT']
+                attendance_date:
+                  type: string
+                  format: date-time
+                notes:
+                  type: string
+      responses:
+        '201':
+          description: Asistencia registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /attendance/{id}:
+    put:
+      summary: Actualizar registro de asistencia
+      description: |
+        Corregir registro de asistencia.
+        Solo BIENESTAR puede corregir.
+      tags:
+        - Asistencia
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: ['PRESENT', 'ABSENT']
+      responses:
+        '200':
+          description: Asistencia actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /teacher-reports:
+    get:
+      summary: Listar reportes de docentes
+      description: |
+        Listado de reportes académicos registrados por docentes.
+        Solo DIRECTOR puede acceder.
+      tags:
+        - Reportes de Docentes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: ['REPORTED', 'REVIEWED', 'RESOLVED']
+        - name: student_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de reportes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeacherReportResponse'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      summary: Registrar reporte de docente
+      description: |
+        Crear nuevo reporte de estudiante por docente.
+        Nota: En producción, esto debe estar protegido de forma que solo docentes registrados puedan hacerlo.
+      tags:
+        - Reportes de Docentes
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherReportCreateRequest'
+      responses:
+        '201':
+          description: Reporte registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherReportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /reports/students-at-risk:
+    get:
+      summary: Generar reporte de estudiantes en riesgo
+      description: |
+        Reporte filtrable de estudiantes en riesgo de deserción.
+        Solo DIRECTOR puede acceder.
+      tags:
+        - Reportes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: risk_level
+          in: query
+          schema:
+            type: string
+            enum: ['LOW', 'MEDIUM', 'HIGH']
+        - name: cohort
+          in: query
+          schema:
+            type: string
+        - name: program
+          in: query
+          schema:
+            type: string
+        - name: format
+          in: query
+          description: Formato de salida
+          schema:
+            type: string
+            enum: ['json', 'csv', 'xlsx']
+            default: json
+      responses:
+        '200':
+          description: Reporte generado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentRiskResponse'
+                  metadata:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      generated_at:
+                        type: string
+                        format: date-time
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /reports/referrals-summary:
+    get:
+      summary: Reporte resumen de remisiones
+      description: |
+        Resumen de remisiones por estado y período.
+      tags:
+        - Reportes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cohort
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: ['PENDING', 'IN_PROCESS', 'NO_SHOW', 'CLOSED']
+      responses:
+        '200':
+          description: Resumen de remisiones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_referrals:
+                    type: integer
+                  by_status:
+                    type: object
+                    properties:
+                      pending:
+                        type: integer
+                      in_process:
+                        type: integer
+                      no_show:
+                        type: integer
+                      closed:
+                        type: integer
+                  by_program:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        program:
+                          type: string
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /menu/{role}:
+    get:
+      summary: Obtener menú según rol
+      description: |
+        Retorna la estructura de navegación personalizada según el rol del usuario.
+        Usado por el frontend para renderizar el sidebar y opciones de navegación.
+      tags:
+        - Navegación
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: ['DIRECTOR', 'BIENESTAR']
+      responses:
+        '200':
+          description: Estructura de menú
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Rol no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtenido desde /auth/login
+
+  schemas:
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: ['DIRECTOR', 'BIENESTAR']
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    StudentCreateRequest:
+      type: object
+      required:
+        - student_id_internal
+        - first_name
+        - last_name
+        - email
+        - program
+        - cohort
+      properties:
+        student_id_internal:
+          type: string
+          description: Código único del estudiante en el sistema académico
+          example: "20241001"
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        program:
+          type: string
+          example: "Ingeniería de Sistemas"
+        cohort:
+          type: string
+          example: "2024-I"
+        enrollment_status:
+          type: string
+          enum: ['ACTIVE', 'INACTIVE', 'GRADUATED', 'WITHDRAWN']
+          default: ACTIVE
+
+    StudentUpdateRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        program:
+          type: string
+        cohort:
+          type: string
+        enrollment_status:
+          type: string
+          enum: ['ACTIVE', 'INACTIVE', 'GRADUATED', 'WITHDRAWN']
+
+    StudentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id_internal:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        program:
+          type: string
+        cohort:
+          type: string
+        enrollment_status:
+          type: string
+        risk_level:
+          type: string
+          enum: ['LOW', 'MEDIUM', 'HIGH']
+        risk_score:
+          type: number
+          format: double
+        is_enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    StudentDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/StudentResponse'
+        - type: object
+          properties:
+            risk_factors:
+              type: array
+              items:
+                type: object
+                properties:
+                  factor_type:
+                    type: string
+                  factor_value:
+                    type: number
+                  weight:
+                    type: number
+            referrals_count:
+              type: integer
+            teacher_reports_count:
+              type: integer
+            last_referral:
+              $ref: '#/components/schemas/ReferralResponse'
+
+    StudentRiskResponse:
+      allOf:
+        - $ref: '#/components/schemas/StudentResponse'
+        - type: object
+          properties:
+            last_risk_calculated:
+              type: string
+              format: date-time
+            risk_trend:
+              type: string
+              enum: ['IMPROVING', 'STABLE', 'WORSENING']
+
+    ReferralCreateRequest:
+      type: object
+      required:
+        - student_id
+        - reason
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 20
+          example: "Estudiante con bajo desempeño académico y asistencia irregular"
+
+    ReferralResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        referred_by:
+          type: string
+          format: uuid
+        referral_date:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        status:
+          type: string
+          enum: ['PENDING', 'IN_PROCESS', 'NO_SHOW', 'CLOSED']
+        status_updated_at:
+          type: string
+          format: date-time
+        status_updated_by:
+          type: string
+          format: uuid
+        closed_at:
+          type: string
+          format: date-time
+        closing_reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ReferralDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/ReferralResponse'
+        - type: object
+          properties:
+            student:
+              $ref: '#/components/schemas/StudentResponse'
+            observations_count:
+              type: integer
+            attendance_count:
+              type: integer
+            latest_observations:
+              type: array
+              items:
+                $ref: '#/components/schemas/ObservationResponse'
+            attendance_summary:
+              type: object
+              properties:
+                total:
+                  type: integer
+                present:
+                  type: integer
+                absent:
+                  type: integer
+
+    ObservationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        referral_id:
+          type: string
+          format: uuid
+        created_by:
+          type: string
+          format: uuid
+        observation_text:
+          type: string
+        observation_date:
+          type: string
+          format: date-time
+        is_annulled:
+          type: boolean
+        annulled_at:
+          type: string
+          format: date-time
+        annulled_by:
+          type: string
+          format: uuid
+        annulled_reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    AttendanceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        referral_id:
+          type: string
+          format: uuid
+        recorded_by:
+          type: string
+          format: uuid
+        attendance_date:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: ['PRESENT', 'ABSENT']
+        notes:
+          type: string
+        is_corrected:
+          type: boolean
+        corrected_at:
+          type: string
+          format: date-time
+        corrected_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+
+    TeacherReportCreateRequest:
+      type: object
+      required:
+        - student_id
+        - course_code
+        - course_name
+        - report_date
+        - reason
+        - severity
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        teacher_id:
+          type: string
+          description: Email del docente
+        course_code:
+          type: string
+        course_name:
+          type: string
+        report_date:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          enum: ['LOW_PERFORMANCE', 'INATTENDANCE', 'MISBEHAVIOR', 'MISSING_ASSIGNMENTS', 'OTHER']
+        severity:
+          type: string
+          enum: ['LOW', 'MEDIUM', 'HIGH']
+        details:
+          type: string
+
+    TeacherReportResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        teacher_id:
+          type: string
+        course_code:
+          type: string
+        course_name:
+          type: string
+        report_date:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        severity:
+          type: string
+        status:
+          type: string
+          enum: ['REPORTED', 'REVIEWED', 'RESOLVED']
+        created_at:
+          type: string
+          format: date-time
+
+    MenuResponse:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: ['DIRECTOR', 'BIENESTAR']
+        menu_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItem'
+
+    MenuItem:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        path:
+          type: string
+        icon:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItem'
+        permissions:
+          type: array
+          items:
+            type: string
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        total_pages:
+          type: integer
+        has_next:
+          type: boolean
+        has_prev:
+          type: boolean
+
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
+        traceId:
+          type: string
+          format: uuid
+
+  responses:
+    UnauthorizedError:
+      description: Token inválido, expirado o no presente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    ForbiddenError:
+      description: Usuario no tiene permisos para esta acción
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    BadRequestError:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFoundError:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

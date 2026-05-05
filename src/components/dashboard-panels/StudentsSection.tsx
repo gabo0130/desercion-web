@@ -1,261 +1,186 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { CirclePlus, Upload } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../atoms";
+import { fetchStudents } from "@/apis/desercion-api";
+import type { StudentResponse } from "@/apis/interfaces/desercion-api";
 import { DashboardDataTable, type DataTableColumn, type DataTableFilter, StatusPill } from "./shared";
 import styles from "./dashboard-sections.module.css";
 import { DashboardSectionShell } from "./DashboardSectionShell";
 
-type StudentRisk = "alto" | "medio" | "bajo";
+type StudentRow = StudentResponse;
 
-type StudentRow = {
-  code: string;
-  name: string;
-  career: string;
-  approvedCredits: number;
-  semester: number;
-  gpa: number;
-  risk: StudentRisk;
-  entryYear: number;
-};
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("es-CO", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
 
-type GradeRecord = {
-  subject: string;
-  period: string;
-  score: number;
-};
-
-const studentRows: StudentRow[] = [
-  {
-    code: "20221001",
-    name: "Camila Gómez",
-    career: "Ingeniería de Sistemas",
-    approvedCredits: 84,
-    semester: 6,
-    gpa: 3.4,
-    risk: "medio",
-    entryYear: 2022,
-  },
-  {
-    code: "20211011",
-    name: "Julián Pabón",
-    career: "Trabajo Social",
-    approvedCredits: 62,
-    semester: 5,
-    gpa: 2.8,
-    risk: "alto",
-    entryYear: 2021,
-  },
-  {
-    code: "20231021",
-    name: "Laura Quintero",
-    career: "Psicología",
-    approvedCredits: 40,
-    semester: 3,
-    gpa: 4.0,
-    risk: "bajo",
-    entryYear: 2023,
-  },
-  {
-    code: "20201088",
-    name: "David Arévalo",
-    career: "Derecho",
-    approvedCredits: 98,
-    semester: 8,
-    gpa: 3.2,
-    risk: "medio",
-    entryYear: 2020,
-  },
-  {
-    code: "20221045",
-    name: "María Solano",
-    career: "Contaduría Pública",
-    approvedCredits: 71,
-    semester: 6,
-    gpa: 2.6,
-    risk: "alto",
-    entryYear: 2022,
-  },
-  {
-    code: "20241005",
-    name: "Kevin Méndez",
-    career: "Administración",
-    approvedCredits: 20,
-    semester: 2,
-    gpa: 3.9,
-    risk: "bajo",
-    entryYear: 2024,
-  },
-];
-
-const gradeRecordsByStudent: Record<string, GradeRecord[]> = {
-  "20221001": [
-    { subject: "Estructuras de Datos", period: "2025-2", score: 3.9 },
-    { subject: "Base de Datos", period: "2025-2", score: 3.2 },
-    { subject: "Programación Web", period: "2025-2", score: 2.9 },
-  ],
-  "20211011": [
-    { subject: "Intervención Social", period: "2025-2", score: 2.7 },
-    { subject: "Investigación II", period: "2025-2", score: 3.1 },
-    { subject: "Práctica Comunitaria", period: "2025-2", score: 2.5 },
-  ],
-  "20231021": [
-    { subject: "Psicología del Desarrollo", period: "2025-2", score: 4.1 },
-    { subject: "Estadística", period: "2025-2", score: 3.8 },
-    { subject: "Neuropsicología", period: "2025-2", score: 3.7 },
-  ],
-  "20201088": [
-    { subject: "Derecho Penal", period: "2025-2", score: 3.0 },
-    { subject: "Derecho Laboral", period: "2025-2", score: 3.4 },
-    { subject: "Consultorio Jurídico", period: "2025-2", score: 3.1 },
-  ],
-  "20221045": [
-    { subject: "Contabilidad III", period: "2025-2", score: 2.8 },
-    { subject: "Costos", period: "2025-2", score: 2.9 },
-    { subject: "Tributaria", period: "2025-2", score: 3.0 },
-  ],
-  "20241005": [
-    { subject: "Fundamentos de Administración", period: "2025-2", score: 4.2 },
-    { subject: "Matemática Financiera", period: "2025-2", score: 3.8 },
-    { subject: "Microeconomía", period: "2025-2", score: 3.9 },
-  ],
-};
-
-const tableColumns: Array<DataTableColumn<StudentRow>> = [
-  { id: "code", header: "Código", cell: (row) => row.code },
-  { id: "name", header: "Estudiante", cell: (row) => row.name },
-  { id: "credits", header: "Créditos aprobados", cell: (row) => row.approvedCredits },
-  { id: "semester", header: "Semestre", cell: (row) => row.semester },
-  { id: "gpa", header: "Promedio", cell: (row) => row.gpa.toFixed(2) },
-  {
-    id: "risk",
-    header: "Riesgo",
-    cell: (row) => (
-      <StatusPill
-        label={row.risk.toUpperCase()}
-        tone={row.risk === "alto" ? "danger" : row.risk === "medio" ? "warning" : "success"}
-      />
-    ),
-  },
-  { id: "entryYear", header: "Año ingreso", cell: (row) => row.entryYear },
-];
-
-const tableFilters: Array<DataTableFilter<StudentRow>> = [
-  {
-    id: "risk",
-    label: "Riesgo",
-    options: [
-      { label: "Alto", value: "alto" },
-      { label: "Medio", value: "medio" },
-      { label: "Bajo", value: "bajo" },
-    ],
-    predicate: (row, selectedValue) => row.risk === selectedValue,
-  },
-  {
-    id: "semester",
-    label: "Semestre",
-    options: [
-      { label: "1-2", value: "low" },
-      { label: "3-5", value: "mid" },
-      { label: "6+", value: "high" },
-    ],
-    predicate: (row, selectedValue) => {
-      if (selectedValue === "low") {
-        return row.semester <= 2;
-      }
-      if (selectedValue === "mid") {
-        return row.semester >= 3 && row.semester <= 5;
-      }
-      return row.semester >= 6;
-    },
-  },
-];
+function riskTone(level: StudentResponse["risk_level"]) {
+  return level === "HIGH" ? "danger" : level === "MEDIUM" ? "warning" : "success";
+}
 
 export function StudentsSection() {
-  const [selectedStudentCode, setSelectedStudentCode] = useState(studentRows[0]?.code ?? "");
+  const [students, setStudents] = useState<StudentRow[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadStudents = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const response = await fetchStudents({ limit: 100, page: 1 });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setStudents(response.data);
+        setSelectedStudentId(response.data[0]?.id ?? "");
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : "No fue posible cargar estudiantes");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadStudents();
+
+    return () => controller.abort();
+  }, []);
 
   const selectedStudent = useMemo(
-    () => studentRows.find((student) => student.code === selectedStudentCode) ?? studentRows[0],
-    [selectedStudentCode],
+    () => students.find((student) => student.id === selectedStudentId) ?? students[0],
+    [students, selectedStudentId],
   );
 
-  const selectedGrades = gradeRecordsByStudent[selectedStudent.code] ?? [];
+  const tableColumns: Array<DataTableColumn<StudentRow>> = [
+    { id: "student_id_internal", header: "Código", cell: (row) => row.student_id_internal },
+    { id: "name", header: "Estudiante", cell: (row) => `${row.first_name} ${row.last_name}` },
+    { id: "program", header: "Programa", cell: (row) => row.program },
+    { id: "cohort", header: "Cohorte", cell: (row) => row.cohort },
+    { id: "risk_score", header: "Score", cell: (row) => row.risk_score.toFixed(2) },
+    {
+      id: "enrollment_status",
+      header: "Estado",
+      cell: (row) => <StatusPill label={row.enrollment_status} tone="neutral" />,
+    },
+    {
+      id: "risk_level",
+      header: "Riesgo",
+      cell: (row) => <StatusPill label={row.risk_level} tone={riskTone(row.risk_level)} />,
+    },
+  ];
 
-  const getGradeClassName = (score: number) => {
-    if (score < 3) {
-      return styles.gradeLow;
-    }
-    if (score <= 3.5) {
-      return styles.gradeMedium;
-    }
-    return styles.gradeHigh;
-  };
+  const tableFilters: Array<DataTableFilter<StudentRow>> = [
+    {
+      id: "risk_level",
+      label: "Riesgo",
+      options: [
+        { label: "Alto", value: "HIGH" },
+        { label: "Medio", value: "MEDIUM" },
+        { label: "Bajo", value: "LOW" },
+      ],
+      predicate: (row, selectedValue) => row.risk_level === selectedValue,
+    },
+    {
+      id: "enrollment_status",
+      label: "Estado",
+      options: [
+        { label: "Activo", value: "ACTIVE" },
+        { label: "Inactivo", value: "INACTIVE" },
+        { label: "Graduado", value: "GRADUATED" },
+        { label: "Retirado", value: "WITHDRAWN" },
+      ],
+      predicate: (row, selectedValue) => row.enrollment_status === selectedValue,
+    },
+  ];
+
+  const footer = isLoading ? (
+    <span className={styles.cardText}>Cargando estudiantes desde la API...</span>
+  ) : error ? (
+    <span className={styles.cardText}>{error}</span>
+  ) : (
+    <span className={styles.cardText}>Datos cargados desde GET /students.</span>
+  );
 
   return (
     <DashboardSectionShell
       eyebrow="Gestión académica"
       title="Estudiantes"
-      description="Consolida la información de matrícula, permanencia y avance académico para ajustar la atención según riesgo."
+      description="Consulta el padrón real de estudiantes desde la API y cruza su estado, cohorte y nivel de riesgo sin depender de datos simulados."
       actions={[
-        {
-          icon: <CirclePlus size={16} />,
-          label: "Registrar estudiante",
-          variant: "primary",
-        },
+        { icon: <CirclePlus size={16} />, label: "Registrar estudiante", variant: "primary" },
         { icon: <Upload size={16} />, label: "Importar listado" },
       ]}
     >
       <DashboardDataTable
         title="Listado de estudiantes"
-        description="Haz clic en una fila para ver el perfil y el historial académico detallado."
-        rows={studentRows}
-        rowKey={(row) => row.code}
+        description="Haz clic en una fila para ver el perfil de la persona seleccionada."
+        rows={students}
+        rowKey={(row) => row.id}
         columns={tableColumns}
         filters={tableFilters}
-        defaultPageSize={5}
-        pageSizeOptions={[5, 10, 20]}
-        searchPlaceholder="Buscar por código, estudiante o programa..."
+        defaultPageSize={10}
+        pageSizeOptions={[10, 20, 50]}
+        searchPlaceholder="Buscar por código, nombre o programa..."
         searchPredicate={(row, value) => {
           const term = value.toLowerCase();
           return (
-            row.code.toLowerCase().includes(term)
-            || row.name.toLowerCase().includes(term)
-            || row.career.toLowerCase().includes(term)
+            row.student_id_internal.toLowerCase().includes(term)
+            || `${row.first_name} ${row.last_name}`.toLowerCase().includes(term)
+            || row.program.toLowerCase().includes(term)
+            || row.cohort.toLowerCase().includes(term)
           );
         }}
-        onRowClick={(row) => setSelectedStudentCode(row.code)}
-        footer={<span className={styles.cardText}>Mostrando datos demo para integración temprana.</span>}
+        onRowClick={(row) => setSelectedStudentId(row.id)}
+        footer={footer}
       />
 
       <div className={styles.detailGrid}>
         <article className={styles.card}>
           <h3 className={styles.cardTitle}>Perfil del estudiante</h3>
-          <div className={styles.fieldList}>
-            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Nombre</span><strong>{selectedStudent.name}</strong></div>
-            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Código</span><strong>{selectedStudent.code}</strong></div>
-            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Programa</span><strong>{selectedStudent.career}</strong></div>
-            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Semestre</span><strong>{selectedStudent.semester}</strong></div>
-            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Créditos</span><strong>{selectedStudent.approvedCredits}</strong></div>
-            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Promedio</span><strong>{selectedStudent.gpa.toFixed(2)}</strong></div>
-          </div>
+          {selectedStudent ? (
+            <div className={styles.fieldList}>
+              <div className={styles.fieldRow}><span className={styles.fieldLabel}>Nombre</span><strong>{selectedStudent.first_name} {selectedStudent.last_name}</strong></div>
+              <div className={styles.fieldRow}><span className={styles.fieldLabel}>Código</span><strong>{selectedStudent.student_id_internal}</strong></div>
+              <div className={styles.fieldRow}><span className={styles.fieldLabel}>Programa</span><strong>{selectedStudent.program}</strong></div>
+              <div className={styles.fieldRow}><span className={styles.fieldLabel}>Cohorte</span><strong>{selectedStudent.cohort}</strong></div>
+              <div className={styles.fieldRow}><span className={styles.fieldLabel}>Correo</span><strong>{selectedStudent.email}</strong></div>
+              <div className={styles.fieldRow}><span className={styles.fieldLabel}>Teléfono</span><strong>{selectedStudent.phone || "No registrado"}</strong></div>
+            </div>
+          ) : (
+            <p className={styles.cardText}>No hay estudiantes cargados.</p>
+          )}
         </article>
 
         <article className={styles.card}>
-          <h3 className={styles.cardTitle}>Índice de riesgo y remisión</h3>
-          <p className={styles.cardText}>Nivel de riesgo actual del estudiante seleccionado.</p>
-          <p>
-            <StatusPill
-              label={selectedStudent.risk.toUpperCase()}
-              tone={
-                selectedStudent.risk === "alto"
-                  ? "danger"
-                  : selectedStudent.risk === "medio"
-                  ? "warning"
-                  : "success"
-              }
-            />
-          </p>
+          <h3 className={styles.cardTitle}>Riesgo y estado</h3>
+          <p className={styles.cardText}>Estos datos vienen de la respuesta del backend para el recurso <strong>/students</strong>.</p>
+          {selectedStudent ? (
+            <>
+              <p>
+                <StatusPill label={selectedStudent.risk_level} tone={riskTone(selectedStudent.risk_level)} />
+              </p>
+              <div className={styles.fieldList}>
+                <div className={styles.fieldRow}><span className={styles.fieldLabel}>Estado académico</span><strong>{selectedStudent.enrollment_status}</strong></div>
+                <div className={styles.fieldRow}><span className={styles.fieldLabel}>Score de riesgo</span><strong>{selectedStudent.risk_score.toFixed(2)}</strong></div>
+                <div className={styles.fieldRow}><span className={styles.fieldLabel}>Creado</span><strong>{formatDate(selectedStudent.created_at)}</strong></div>
+                <div className={styles.fieldRow}><span className={styles.fieldLabel}>Actualizado</span><strong>{formatDate(selectedStudent.updated_at)}</strong></div>
+              </div>
+            </>
+          ) : null}
           <div className={styles.smallActions}>
             <Button variant="primary">Remitir a bienestar</Button>
             <Button variant="secondary">Ver perfil completo</Button>
@@ -263,25 +188,13 @@ export function StudentsSection() {
         </article>
 
         <article className={styles.card}>
-          <h3 className={styles.cardTitle}>Historial académico detallado</h3>
-          <table className={styles.gradeTable}>
-            <thead>
-              <tr>
-                <th>Materia</th>
-                <th>Periodo</th>
-                <th>Nota</th>
-              </tr>
-            </thead>
-            <tbody>
-              {selectedGrades.map((record) => (
-                <tr key={`${record.subject}-${record.period}`}>
-                  <td>{record.subject}</td>
-                  <td>{record.period}</td>
-                  <td className={getGradeClassName(record.score)}>{record.score.toFixed(1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <h3 className={styles.cardTitle}>Fuente de datos</h3>
+          <p className={styles.cardText}>Se consume la API real y ya no hay datos fijos en este panel.</p>
+          <div className={styles.fieldList}>
+            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Endpoint</span><strong>GET /students</strong></div>
+            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Límite inicial</span><strong>100</strong></div>
+            <div className={styles.fieldRow}><span className={styles.fieldLabel}>Filtro base</span><strong>Cliente</strong></div>
+          </div>
         </article>
       </div>
     </DashboardSectionShell>
