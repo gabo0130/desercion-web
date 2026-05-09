@@ -68,18 +68,17 @@ export function StudentsSection() {
   const tableColumns: Array<DataTableColumn<StudentRow>> = [
     { id: "student_id_internal", header: "Código", cell: (row) => row.student_id_internal },
     { id: "name", header: "Estudiante", cell: (row) => `${row.first_name} ${row.last_name}` },
-    { id: "program", header: "Programa", cell: (row) => row.program },
-    { id: "cohort", header: "Cohorte", cell: (row) => row.cohort },
-    { id: "risk_score", header: "Score", cell: (row) => row.risk_score.toFixed(2) },
-    {
-      id: "enrollment_status",
-      header: "Estado",
-      cell: (row) => <StatusPill label={row.enrollment_status} tone="neutral" />,
-    },
+    { id: "program", header: "Creditos aprobados", cell: (row) => row.cohort },
+    { id: "cohort", header: "Semestre", cell: (row) => row.cohort },
+    { id: "risk_score", header: "Promedio", cell: (row) => row.risk_score.toFixed(2) },
     {
       id: "risk_level",
       header: "Riesgo",
       cell: (row) => <StatusPill label={row.risk_level} tone={riskTone(row.risk_level)} />,
+    },{
+      id: "enrollment_status",
+      header: "Estado",
+      cell: (row) => <StatusPill label={row.enrollment_status} tone="neutral" />,
     },
   ];
 
@@ -112,7 +111,7 @@ export function StudentsSection() {
   ) : error ? (
     <span className={styles.cardText}>{error}</span>
   ) : (
-    <span className={styles.cardText}>Datos cargados desde GET /students.</span>
+    <span className={styles.cardText}></span>
   );
 
   return (

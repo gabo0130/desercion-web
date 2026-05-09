@@ -83,9 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
       });
+      console.log("Login response:", response.data);
 
-      const { token: newToken, user: userData } = response.data;
-
+      const { access_token: newToken, user: userData } = response.data;
+      
       // Guardar en localStorage
       localStorage.setItem(STORAGE_KEYS.TOKEN, newToken);
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userData));

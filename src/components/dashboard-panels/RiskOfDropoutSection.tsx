@@ -71,7 +71,7 @@ export function RiskOfDropoutSection() {
     { id: "student_id_internal", header: "Código", cell: (row) => row.student_id_internal },
     { id: "name", header: "Estudiante", cell: (row) => `${row.first_name} ${row.last_name}` },
     { id: "program", header: "Programa", cell: (row) => row.program },
-    { id: "cohort", header: "Cohorte", cell: (row) => row.cohort },
+    { id: "cohort", header: "Cohxorte", cell: (row) => row.cohort },
     { id: "risk_score", header: "Score", cell: (row) => row.risk_score.toFixed(2) },
     {
       id: "risk_level",
@@ -112,7 +112,7 @@ export function RiskOfDropoutSection() {
     },
     {
       id: "cohort",
-      label: "Cohorte",
+      label: "Cohddorte",
       options: cohorts.map((cohort) => ({ label: cohort, value: cohort })),
       predicate: (row, selectedValue) => row.cohort === selectedValue,
     },
@@ -133,7 +133,7 @@ export function RiskOfDropoutSection() {
   const handleExportRiskReport = () => {
     downloadCsv(
       "estudiantes-riesgo-desercion.csv",
-      ["Codigo", "Estudiante", "Programa", "Cohorte", "Score", "Riesgo", "Tendencia"],
+      ["Codigo", "Estudiante", "Programa", "ss", "Score", "Riesgo", "Tendencia"],
       riskRows.map((row) => [
         row.student_id_internal,
         `${row.first_name} ${row.last_name}`,

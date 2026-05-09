@@ -57,7 +57,6 @@ const defaultSidebarItems: SidebarItem[] = [
         color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
       />
     ),
-    badge: "128",
   },
   {
     id: "riesgo-desercion",
@@ -68,7 +67,6 @@ const defaultSidebarItems: SidebarItem[] = [
         color={active ? dashboardTokens.colorAccent : dashboardTokens.colorText}
       />
     ),
-    badge: "18",
   },
   {
     id: "remisiones",
@@ -82,7 +80,7 @@ const defaultSidebarItems: SidebarItem[] = [
   },
   {
     id: "reportes",
-    label: "Reportes",
+    label: "Reportes de los docentes",
     icon: (active) => (
       <FileText
         size={14}

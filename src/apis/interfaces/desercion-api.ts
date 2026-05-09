@@ -28,11 +28,12 @@ export interface UserWithMenu {
   role: UserRole;
   is_active?: boolean;
   menu: MenuItem[];
-  created_at?: string;
 }
 
 export interface LoginSuccessResponse {
-  token: string;
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
   user: UserWithMenu;
 }
 

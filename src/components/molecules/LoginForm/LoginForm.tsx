@@ -28,6 +28,7 @@ export function LoginForm() {
     try {
       await login(email, password);
       // El login fue exitoso, redirigir al dashboard
+      console.log("Login successful, redirecting to dashboard...");
       router.push("/dashboard");
     } catch (err: any) {
       // Mostrar error del servidor
